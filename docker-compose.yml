@@ -1,0 +1,74 @@
+# ============================================
+# ChatApp - Docker Compose Deployment
+# ============================================
+# Usage:
+#   docker-compose up -d          # Start the app
+#   docker-compose logs -f        # View logs
+#   docker-compose down           # Stop the app
+#   docker-compose up -d --build  # Rebuild and restart
+#
+
+services:
+  # ---- Main Chat Application ----
+  chatapp:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: chatapp
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - DATABASE_URL=file:/app/data/chatapp.db
+      - NEXTAUTH_SECRET=${NEXTAUTH_SECRET:-change-me-in-production}
+      - NEXTAUTH_URL=${NEXTAUTH_URL:-https://yourdomain.com}
+      - MAX_FILE_SIZE=10485760
+      - UPLOAD_DIR=/app/public/uploads
+    volumes:
+      # Persist database
+      - chatapp-data:/app/data
+      # Persist uploaded files
+      - chatapp-uploads:/app/public/uploads
+    networks:
+      - chatapp-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3000/api/auth/login"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # ---- Caddy Reverse Proxy (HTTPS) ----
+  # Caddy automatically provisions SSL/TLS certificates via Let's Encrypt
+  # Make sure your domain DNS points to your server IP
+  caddy:
+    image: caddy:2-alpine
+    container_name: chatapp-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks:
+      - chatapp-network
+    depends_on:
+      chatapp:
+        condition: service_healthy
+
+volumes:
+  chatapp-data:
+    driver: local
+  chatapp-uploads:
+    driver: local
+  caddy-data:
+    driver: local
+  caddy-config:
+    driver: local
+
+networks:
+  chatapp-network:
+    driver: bridge

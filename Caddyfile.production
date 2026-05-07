@@ -1,0 +1,51 @@
+# ============================================
+# ChatApp - Caddy Configuration for Production
+# ============================================
+#
+# RENAME THIS FILE to "Caddyfile" when deploying
+# Make sure your domain DNS (A record) points to your server IP
+#
+# Replace "yourdomain.com" with your actual domain name
+#
+
+yourdomain.com {
+    # Auto HTTPS via Let's Encrypt
+    # Change email for certificate notifications
+    email admin@yourdomain.com
+
+    # Reverse proxy to Next.js app
+    reverse_proxy chatapp:3000 {
+        header_up Host {host}
+        header_up X-Real-IP {remote_host}
+        header_up X-Forwarded-For {remote_host}
+        header_up X-Forwarded-Proto {scheme}
+    }
+
+    # WebSocket support (for Socket.io realtime)
+    # Caddy handles WebSocket upgrades automatically
+
+    # File upload size limit
+    request_body {
+        max_size 20MB
+    }
+
+    # Security headers
+    header {
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "SAMEORIGIN"
+        X-XSS-Protection "1; mode=block"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        -Server
+    }
+
+    # Access log
+    log {
+        output file /var/log/caddy/chatapp.log
+        format console
+    }
+}
+
+# Redirect www to non-www (optional)
+www.yourdomain.com {
+    redir https://yourdomain.com{uri} permanent
+}
